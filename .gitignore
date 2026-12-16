@@ -1,0 +1,8 @@
+.build/
+.venv/
+.models/
+.uv-cache/
+__pycache__/
+.DS_Store
+*.app/
+nvidia/results/

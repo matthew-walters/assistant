@@ -1,0 +1,3 @@
+-r ../caramel-2/requirements.txt
+mlx-whisper==0.4.3
+sounddevice==0.5.3

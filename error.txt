@@ -1,0 +1,105 @@
+$ bash nvidia/run.sh
+Installed 30 packages in 128ms
+Results: /home/matth/dev/assistant/nvidia/results/20261216-131410-828023-mlx
+{'backend': 'mlx', 'platform': 'Linux', 'mode': 'stream', 'runs': [], 'gpu': 'NVIDIA GeForce RTX 5090', 'driver': '621.01', 'total_mib': 32607, 'version': '0.32.5', 'device': "{'total_memory': 34190917632, 'free_memory': 31610826752, 'compute_capability_minor': 0, 'compute_capability_major': 12, 'pci_bus_id': '0000:01:00.0', 'uuid': 'GPU-c793280b-df91-9b53-a046-211e49132591', 'architecture': 'sm_120', 'device_name': 'NVIDIA GeForce RTX 5090'}", 'dtype': 'bf16'}
+config.json: 4.17kB [00:00, 9.80MB/s]                                                                                                                                       | 0/5 [00:00<?, ?it/s]
+tokenizer.json: 3.68MB [00:00, 36.2MB/s]███████████▏                                                                                                                | 1/5 [00:00<00:01,  3.33it/s]
+voices.safetensors: 100%|████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████| 1.79M/1.79M [00:00<00:00, 2.74MB/s]
+vocoder.safetensors: 100%|█████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████| 183M/183M [00:20<00:00, 9.10MB/s]
+model.safetensors: 100%|█████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████| 2.20G/2.20G [00:26<00:00, 83.7MB/s]
+Fetching 5 files: 100%|█████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████| 5/5 [00:26<00:00,  5.31s/it]
+Traceback (most recent call last):██████████████▍                                                                                                             | 402M/2.20G [00:19<00:30, 59.7MB/s]
+  File "/home/matth/dev/assistant/nvidia/speak.py", line 205, in <module>█████████████████████████████████████████████████████████████████████████████████████| 2.20G/2.20G [00:25<00:00, 122MB/s]
+    main()
+  File "/home/matth/dev/assistant/nvidia/speak.py", line 191, in main
+    row = render(engine, "caramel-2-" + name, args.text or default,
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/matth/dev/assistant/nvidia/speak.py", line 145, in render
+    for chunk in engine.stream(text, voice):
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/matth/dev/assistant/nvidia/.models/f44268ee688ffb1d857c65905e0e35a5e5dd30f8/caramel.py", line 790, in stream
+    for patch in self._patches(text, voice, 697, 7, "normal", "cosine125_180"):
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/matth/dev/assistant/nvidia/.models/f44268ee688ffb1d857c65905e0e35a5e5dd30f8/caramel.py", line 695, in _patches
+    dts, ws, t_embs, zero = self._get_schedule(steps, schedule)
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/matth/dev/assistant/nvidia/.models/f44268ee688ffb1d857c65905e0e35a5e5dd30f8/caramel.py", line 602, in _get_schedule
+    t_embs = self.model.estimator.time_table(t_span)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/matth/dev/assistant/nvidia/.models/f44268ee688ffb1d857c65905e0e35a5e5dd30f8/caramel.py", line 269, in time_table
+    mx.eval(table)
+RuntimeError: Failed to compile kernel: /usr/local/cuda/include/cuda_fp8.hpp(1460): error: this declaration has no storage class or type specifier
+      __NV_SILENCE_DEPRECATION_BEGIN
+      ^
+
+/usr/local/cuda/include/cuda_fp8.hpp(1461): error: expected a ";"
+      explicit __CUDA_HOSTDEVICE_FP8__ __nv_fp8x4_e5m2(const double4 f) {
+      ^
+
+/usr/local/cuda/include/cuda_fp8.hpp(1521): warning #12-D: parsing restarts here after previous syntax error
+  };
+  ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/usr/local/cuda/include/cuda_fp8.hpp(2089): error: this declaration has no storage class or type specifier
+      __NV_SILENCE_DEPRECATION_BEGIN
+      ^
+
+/usr/local/cuda/include/cuda_fp8.hpp(2090): error: expected a ";"
+      explicit __CUDA_HOSTDEVICE_FP8__ __nv_fp8x4_e4m3(const double4 f) {
+      ^
+
+/usr/local/cuda/include/cuda_fp8.hpp(2150): warning #12-D: parsing restarts here after previous syntax error
+  };
+  ^
+
+/usr/local/cuda/include/cuda_fp8.hpp(2738): error: this declaration has no storage class or type specifier
+      __NV_SILENCE_DEPRECATION_BEGIN
+      ^
+
+/usr/local/cuda/include/cuda_fp8.hpp(2739): error: expected a ";"
+      explicit __CUDA_HOSTDEVICE_FP8__ __nv_fp8x4_e8m0(const double4 f) {
+      ^
+
+/usr/local/cuda/include/cuda_fp8.hpp(2800): warning #12-D: parsing restarts here after previous syntax error
+  };
+  ^
+
+/usr/local/cuda/include/cuda_fp6.hpp(952): error: this declaration has no storage class or type specifier
+      __NV_SILENCE_DEPRECATION_BEGIN
+      ^
+
+/usr/local/cuda/include/cuda_fp6.hpp(953): error: expected a ";"
+      explicit __CUDA_HOSTDEVICE_FP6__ __nv_fp6x4_e3m2(const double4 f) {
+      ^
+
+/usr/local/cuda/include/cuda_fp6.hpp(1013): warning #12-D: parsing restarts here after previous syntax error
+  };
+  ^
+
+/usr/local/cuda/include/cuda_fp6.hpp(1534): error: this declaration has no storage class or type specifier
+      __NV_SILENCE_DEPRECATION_BEGIN
+      ^
+
+/usr/local/cuda/include/cuda_fp6.hpp(1535): error: expected a ";"
+      explicit __CUDA_HOSTDEVICE_FP6__ __nv_fp6x4_e2m3(const double4 f) {
+      ^
+
+/usr/local/cuda/include/cuda_fp6.hpp(1595): warning #12-D: parsing restarts here after previous syntax error
+  };
+  ^
+
+/usr/local/cuda/include/cuda_fp4.hpp(907): error: this declaration has no storage class or type specifier
+      __NV_SILENCE_DEPRECATION_BEGIN
+      ^
+
+/usr/local/cuda/include/cuda_fp4.hpp(908): error: expected a ";"
+      explicit __CUDA_HOSTDEVICE_FP4__ __nv_fp4x4_e2m1(const double4 f) {
+      ^
+
+/usr/local/cuda/include/cuda_fp4.hpp(970): warning #12-D: parsing restarts here after previous syntax error
+  };
+  ^
+
+12 errors detected in the compilation of "BV2ISigmoidACV2IBroadcastABDV2IBroadcastBAEV2OMultiplyCD_V_V2_6142509188972423790.cu".
