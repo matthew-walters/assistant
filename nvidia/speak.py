@@ -43,7 +43,7 @@ def verify(data, digest, name):
         raise ValueError(f"SHA-256 mismatch for {name}. Refusing to load.")
 
 
-def load_source(backend):
+def load_source(backend, fp16=False):
     repo, commit, name, digest = ENGINES[backend]
     source = CACHE / commit / name
     if not source.exists():
@@ -52,11 +52,35 @@ def load_source(backend):
         verify(data, digest, name)
         source.parent.mkdir(exist_ok=True, parents=True)
         source.write_bytes(data)
-    verify(source.read_bytes(), digest, name)
+    data = source.read_bytes()
+    verify(data, digest, name)
     spec = importlib.util.spec_from_file_location(source.stem, source)
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    if fp16:
+        # The pinned PyTorch port silently maps every non-BF16 request to FP32.
+        # Change only its dtype selector in memory, after verifying the source.
+        selector = b'self.dtype = torch.bfloat16 if dtype_name == "bf16" else torch.float32'
+        if backend != "torch" or data.count(selector) != 1:
+            raise ValueError("FP16 requires the supported PyTorch engine")
+        data = data.replace(selector, b"self.dtype = torch.float16")
+        exec(compile(data, str(source), "exec"), module.__dict__)
+    else:
+        spec.loader.exec_module(module)
     return module.CaramelEngine
+
+
+def verify_fp16(engine):
+    import torch
+    if engine.dtype != torch.float16:
+        raise RuntimeError(f"Expected FP16, got {engine.dtype}")
+    params = list(engine.model.named_parameters())
+    if not params or not engine.voices:
+        raise RuntimeError("No acoustic weights or voices to verify")
+    for voice, tensors in engine.voices.items():
+        params.extend((f"{voice}.{key}", tensors[key]) for key in ("bk", "bv", "rk", "rv"))
+    for name, tensor in params:
+        if tensor.dtype != torch.float16:
+            raise RuntimeError(f"Expected FP16 for {name}, got {tensor.dtype}")
 
 
 def model_path(custom):
@@ -105,7 +129,7 @@ def monitor(report):
                           board_increase_mib=max(samples) - samples[0])
 
 
-def runtime(backend, cpu, report):
+def runtime(backend, cpu, report, fp16=False):
     if backend == "mlx":
         import mlx.core as mx
         if not mx.cuda.is_available():
@@ -123,7 +147,10 @@ def runtime(backend, cpu, report):
         return {"device": "cpu", "dtype_name": "fp32"}, lambda: {}
     if not torch.cuda.is_available():
         raise RuntimeError("PyTorch CUDA unavailable. Check nvidia-smi and the CUDA wheel.")
-    dtype = "bf16" if torch.cuda.is_bf16_supported(including_emulation=False) else "fp32"
+    if fp16:
+        dtype = "fp16"
+    else:
+        dtype = "bf16" if torch.cuda.is_bf16_supported(including_emulation=False) else "fp32"
     report.update(device=torch.cuda.get_device_name(0), capability=torch.cuda.get_device_capability(0),
                   cuda=torch.version.cuda, dtype=dtype)
     torch.cuda.reset_peak_memory_stats()
@@ -165,10 +192,14 @@ def main():
     parser.add_argument("--voice", choices=[*LINES, "both"], default="both")
     parser.add_argument("--text", help="Short English test sentence")
     parser.add_argument("--best-of", type=int, choices=range(1, 5), help="Full quality instead of streaming")
-    parser.add_argument("--cpu-test", action="store_true", help="Explicit PyTorch CPU reference only")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--cpu-test", action="store_true", help="Explicit PyTorch CPU reference only")
+    mode.add_argument("--fp16", action="store_true", help="Force FP16 acoustic inference on PyTorch CUDA")
     args = parser.parse_args()
     if args.cpu_test and args.backend != "torch":
         parser.error("--cpu-test requires torch")
+    if args.fp16 and args.backend != "torch":
+        parser.error("--fp16 requires torch (bash nvidia/run.sh torch --fp16)")
     if args.text is not None and not 1 <= len(args.text.strip()) <= 250:
         parser.error("Use one short line of up to 250 characters")
     result = {"backend": args.backend, "platform": platform.system(),
@@ -178,13 +209,17 @@ def main():
     print(f"Results: {folder}", flush=True)
     try:
         with (nullcontext() if args.cpu_test else monitor(result)):
-            kwargs, peaks = runtime(args.backend, args.cpu_test, result)
+            kwargs, peaks = runtime(args.backend, args.cpu_test, result, args.fp16)
             print(result, flush=True)
-            Engine = load_source(args.backend)
+            Engine = load_source(args.backend, args.fp16)
             weights = model_path(args.weights)
             start = time.perf_counter()
             engine = Engine(weights, **kwargs)
             result["load_s"] = round(time.perf_counter() - start, 3)
+            if args.fp16:
+                verify_fp16(engine)
+                result["fp16_verified"] = True
+                print("Verified FP16 acoustic weights and voice caches. Vocoder uses FP32.", flush=True)
             for name, default in LINES.items():
                 if args.voice not in ("both", name):
                     continue

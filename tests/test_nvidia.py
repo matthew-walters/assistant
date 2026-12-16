@@ -35,6 +35,57 @@ class NvidiaTests(unittest.TestCase):
                 options, _ = speak.runtime("torch", False, {})
                 self.assertEqual(options, {"device": "cuda:0", "dtype_name": expected})
 
+    def test_force_fp16_overrides_gpu_detection(self):
+        torch = Mock(__version__="test")
+        with patch.dict("sys.modules", torch=torch):
+            for supported in (True, False):
+                torch.cuda.is_bf16_supported.return_value = supported
+                report = {}
+                options, _ = speak.runtime("torch", False, report, fp16=True)
+                self.assertEqual(options, {"device": "cuda:0", "dtype_name": "fp16"})
+                self.assertEqual(report["dtype"], "fp16")
+            torch.cuda.is_bf16_supported.assert_not_called()
+
+    def test_fp16_rejects_mlx_and_cpu(self):
+        for args in (["mlx", "--fp16"], ["torch", "--cpu-test", "--fp16"]):
+            with patch("sys.argv", ["speak.py", *args]), patch("sys.stderr", StringIO()):
+                with self.assertRaises(SystemExit) as caught:
+                    speak.main()
+                self.assertEqual(caught.exception.code, 2)
+
+    def test_fp16_verified_engine(self):
+        source = b'''import torch
+class CaramelEngine:
+    def __init__(self, dtype_name):
+        self.dtype = torch.bfloat16 if dtype_name == "bf16" else torch.float32
+'''
+        torch = Mock()
+        with tempfile.TemporaryDirectory() as temp, patch.dict("sys.modules", torch=torch):
+            path = Path(temp) / "revision" / "engine.py"
+            path.parent.mkdir()
+            path.write_bytes(source)
+            pin = ("repo", "revision", path.name, hashlib.sha256(source).hexdigest())
+            with patch.object(speak, "CACHE", Path(temp)), patch.dict(speak.ENGINES, torch=pin):
+                engine = speak.load_source("torch", fp16=True)("fp16")
+                self.assertEqual(engine.dtype, torch.float16)
+                self.assertEqual(path.read_bytes(), source)
+                self.assertEqual(speak.load_source("torch")("bf16").dtype, torch.bfloat16)
+                path.write_bytes(source + b"# modified")
+                with self.assertRaisesRegex(ValueError, "SHA-256"):
+                    speak.load_source("torch", fp16=True)
+            engine.model = Mock()
+            weight = Mock(dtype=torch.float16)
+            engine.model.named_parameters.return_value = [("weight", weight)]
+            engine.voices = {"voice": {k: Mock(dtype=torch.float16) for k in ("bk", "bv", "rk", "rv")}}
+            speak.verify_fp16(engine)
+            weight.dtype = torch.float32
+            with self.assertRaisesRegex(RuntimeError, "weight"):
+                speak.verify_fp16(engine)
+            weight.dtype = torch.float16
+            engine.voices["voice"]["bk"].dtype = torch.bfloat16
+            with self.assertRaisesRegex(RuntimeError, "voice.bk"):
+                speak.verify_fp16(engine)
+
     def test_monitor(self):
         with patch("nvidia.speak.subprocess.Popen") as proc:
             proc.return_value.stdout = StringIO(

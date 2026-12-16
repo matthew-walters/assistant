@@ -36,6 +36,21 @@ nvidia-smi
 
 This uses a pinned [PyTorch CUDA 12.8](https://pytorch.org/blog/pytorch-2.7/) wheel with Blackwell support. Native Windows skips MLX because the pinned MLX package enables its CUDA extras on Linux. Each launcher exits on a missing CUDA backend. Only the explicit PyTorch `--cpu-test` option permits CPU execution.
 
+## Test FP16 on PyTorch CUDA
+
+On Linux or WSL2, run the same two prompts with automatic precision and then forced FP16.
+
+```sh
+bash nvidia/run.sh torch
+bash nvidia/run.sh torch --fp16
+```
+
+On native Windows, use `.\nvidia\run.cmd` and then `.\nvidia\run.cmd --fp16`.
+
+By default PyTorch chooses BF16 on the RTX 3080 Ti and 5090, and FP32 on the T4. The experimental `--fp16` flag bypasses that choice on all three GPUs. The launcher adapts the pinned PyTorch engine in memory after SHA-256 verification. It checks every acoustic parameter and voice key/value tensor before synthesis and stops on a precision mismatch. The vocoder stays in FP32. This flag is unavailable with MLX or `--cpu-test`.
+
+Check for `"dtype": "fp16"` and `"fp16_verified": true` in `metrics.json`. Listen for distortion, dropped words and premature stops. Compare the second voice's `first_chunk_ms` and `real_time_factor` between runs. Test on a T4 separately to measure G4dn performance.
+
 ## What the test does
 
 The first run downloads the engine source at a fixed commit, the five [Cloudy Caramel-2 files](https://huggingface.co/naklecha/caramel-2/tree/c9d3330b16626cbbf49339387c67386326aed792), and runtime libraries. Allow several GB for CUDA packages in addition to the 2.4 GB model. Source and weights are SHA-256 checked before loading. Each OS has its own dependency cache. Reuse downloaded weights via `--weights` with an absolute path. The Mac app and its Python environment are independent.
